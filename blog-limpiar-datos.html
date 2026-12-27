@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Qué se pierde al limpiar datos</title>
+<meta name="claude:search" content="Entrada del blog de Sergio Yela sobre ingeniería de datos: qué registros elimina la fase de limpieza de un pipeline de clínicas dentales y por qué conviene contarlos por motivo.">
+<meta name="description" content="Entrada del blog de Sergio Yela sobre ingeniería de datos: qué registros elimina la fase de limpieza de un pipeline de clínicas dentales y por qué conviene contarlos por motivo.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lato:wght@400;700&family=Instrument+Serif&display=swap">
+<link rel="stylesheet" href="css/estilo.css">
+</head>
+<body>
+<header><a class="name" href="index.html">Sergio Yela</a><nav aria-label="Principal"><a href="index.html#sobre-mi">Sobre mí</a><a href="index.html#proyectos">Proyectos</a><a href="index.html#videocv">Vídeo CV</a><a href="index.html#cv">CV</a><a href="blog.html" aria-current=page>Blog</a><a href="index.html#contacto">Contacto</a></nav></header>
+<main>
+
+<section class="band light"><article>
+<p class="small"><a href="blog.html">Blog</a>, 27 de diciembre de 2026</p>
+<h1 style="font-size:clamp(32px,4.4vw,48px);margin:14px 0 28px">De 1.871 a 1.582 clínicas: qué se pierde al limpiar datos</h1>
+<p>Este año he hecho un pipeline en Python que recoge clínicas dentales de toda España. Empieza con 1.871 y acaba con 1.582. El programa resume esa diferencia como «289 duplicados eliminados». Al volver a leer el código he visto que no es exactamente así.</p>
+<h2>Cómo funciona el pipeline</h2>
+<p>Tiene tres fases. La primera busca en la API de Google Places con cuatro términos en 60 ciudades. La segunda visita la web de cada clínica y busca datos como el email o las redes sociales. La tercera limpia el resultado y lo exporta a Excel.</p>
+<p>La misma clínica puede salir en varias búsquedas, así que la primera fase ya descarta las repetidas con el identificador que Google da a cada sitio. Es decir, las 1.871 clínicas ya son sitios distintos para Google.</p>
+<h2>Qué borra la limpieza</h2>
+<p>La tercera fase vuelve a quitar duplicados, esta vez por web y por teléfono. La línea importante es esta:</p>
+<pre><code>df = df[df["website_norm"] != ""].drop_duplicates(
+    subset=["website_norm"], keep="first"
+)</code></pre>
+<p>Parece que solo quita duplicados, pero hace dos cosas:</p>
+<ul><li>Elimina todas las clínicas que no tienen web, aunque sean únicas.</li><li>Si varias clínicas comparten web, se queda con la primera. Eso también afecta a las cadenas: dos sedes en ciudades distintas con la misma web pasan a ser una.</li></ul>
+<figure><div class="bars"><div><span>Sitios distintos para Google<b>1.871</b></span><i style="--v:100%"></i></div><div><span>Después de limpiar<b>1.582</b></span><i style="--v:84.6%"></i></div></div><figcaption>Entre las 289 que faltan puede haber clínicas sin web, sedes que comparten web y duplicados de verdad.</figcaption></figure>
+<h2>¿Está mal?</h2>
+<p>Depende de para qué se usen los datos. Si quiero una lista de clínicas con web para analizar esas webs, el resultado me sirve. Si quiero saber cuántas clínicas hay en cada ciudad, no: faltarían justo las que no tienen web y las sedes de las cadenas.</p>
+<p>El problema no es borrar filas. Es que el programa lo apunta todo como «duplicados» y quien lea el resultado no puede saber qué falta.</p>
+<h2>Qué cambiaría</h2>
+<ul><li>Separar los dos pasos: primero filtrar las que no tienen web y después quitar duplicados.</li><li>Contar cuántas filas elimina cada regla y guardarlo junto al resultado.</li><li>Usar web y ciudad a la vez para no juntar sedes distintas.</li></ul>
+<pre><code>sin_web = df["website_norm"] == ""
+print("Sin web:", sin_web.sum())
+df = df[~sin_web]
+
+repetidas = df.duplicated(["website_norm", "ciudad"])
+print("Repetidas:", repetidas.sum())
+df = df[~repetidas]</code></pre>
+<p>Son pocas líneas más y cambian lo que puedo decir de los datos. A partir de ahora, cuando una limpieza quite filas, quiero saber cuántas y por qué.</p>
+</article></section>
+</main>
+<footer><div class="in">Sergio Yela Ibar · Madrid · 2026</div></footer>
+</body>
+</html>
